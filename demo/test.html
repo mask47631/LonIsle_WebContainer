@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>LonIsle 全功能测试</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,sans-serif;background:#f5f5f7;color:#1d1d1f;padding:16px 16px 80px}
+h1{font-size:20px;text-align:center;margin-bottom:4px}
+.sub{color:#86868b;font-size:13px;text-align:center;margin-bottom:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card h3{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.badge{font-size:11px;padding:2px 8px;border-radius:10px;background:#e5e5ea;color:#8e8e93}
+.badge.ok{background:#34c759;color:#fff}
+.badge.fail{background:#ff3b30;color:#fff}
+.btn{display:inline-block;padding:10px 14px;margin:4px 4px 4px 0;border:none;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer;color:#fff}
+.btn:active{opacity:.8}
+.btn-b{background:#007aff}.btn-g{background:#34c759}.btn-o{background:#ff9500}.btn-r{background:#ff3b30}
+.result{font-size:12px;font-family:monospace;background:#f5f5f7;border-radius:6px;padding:10px;margin-top:10px;white-space:pre-wrap;word-break:break-all;max-height:150px;overflow-y:auto;line-height:1.6}
+.result.ok{color:#34c759}.result.fail{color:#ff3b30}
+.preview{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.preview img{width:80px;height:80px;object-fit:cover;border-radius:8px;border:1px solid #e5e5ea}
+.card input[type=file]{display:none}
+.card label.btn{cursor:pointer;display:inline-block}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.si{background:#fff;border-radius:12px;padding:12px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.si .num{font-size:24px;font-weight:700}.si .lbl{font-size:11px;color:#86868b}
+.env{position:fixed;bottom:0;left:0;right:0;background:#1d1d1f;color:#f5f5f7;padding:12px 16px;font-size:11px;font-family:monospace;display:flex;gap:16px;flex-wrap:wrap;z-index:9}
+</style>
+</head>
+<body>
+
+<h1>🧪 LonIsle 全功能测试</h1>
+<p class="sub">iOS / Android 统一测试页</p>
+
+<div class="summary">
+<div class="si"><div class="num" id="cPass">-</div><div class="lbl">通过</div></div>
+<div class="si"><div class="num" id="cFail">-</div><div class="lbl">失败</div></div>
+<div class="si"><div class="num" id="cSkip">-</div><div class="lbl">跳过</div></div>
+<div class="si"><div class="num" id="cTotal">-</div><div class="lbl">总计</div></div>
+</div>
+
+<div class="card"><h3>🌐 环境检测 <span class="badge" id="bE">检测中</span></h3><div class="result" id="rE">检测中...</div></div>
+
+<div class="card"><h3>📁 文件上传 <span class="badge" id="bF">待测</span></h3>
+<label class="btn btn-b" for="fImg">📷 图片</label><input type="file" id="fImg" accept="image/*" onchange="showFile(this,'pF','bF','rF')">
+<label class="btn btn-o" for="fCam">📸 拍照 capture</label><input type="file" id="fCam" accept="image/*" capture="camera" onchange="showFile(this,'pF','bF','rF')">
+<label class="btn btn-g" for="fAny">📎 任意文件</label><input type="file" id="fAny" accept="*/*" onchange="showFile(this,'pF','bF','rF')">
+<div class="preview" id="pF"></div><div class="result" id="rF">点击按钮测试</div>
+</div>
+
+<div class="card"><h3>📷 摄像头 <span class="badge" id="bC">待测</span></h3>
+<button class="btn btn-o" onclick="testCamera()">🎥 开启摄像头</button>
+<button class="btn btn-r" onclick="stopCamera()">⏹ 关闭</button>
+<button class="btn btn-b" onclick="snap()">📸 拍照截图</button>
+<div class="preview"><video id="vCam" autoplay playsinline style="width:100%;max-width:300px;border-radius:12px;background:#000"></video></div>
+<canvas id="cSnap" style="display:none"></canvas>
+<div class="preview" id="pC"></div>
+<div class="result" id="rC">点击测试</div>
+</div>
+
+<div class="card"><h3>🎤 麦克风 <span class="badge" id="bM">待测</span></h3>
+<button class="btn btn-o" id="bMic" onclick="testMic()">🎤 开始录音</button>
+<button class="btn btn-r" id="bMicStop" onclick="stopMic()" style="display:none">⏹ 停止</button>
+<button class="btn btn-b" id="bMicPlay" onclick="playMic()" style="display:none">🔊 播放录音</button>
+<audio id="aMic" controls style="display:none;width:100%;margin-top:8px"></audio>
+<div class="result" id="rM">点击测试</div>
+</div>
+
+<div class="card"><h3>🔔 推送 & 通知 <span class="badge" id="bN">待测</span></h3>
+<button class="btn btn-b" onclick="testPush()">📢 注册推送</button>
+<button class="btn btn-g" onclick="testPushChannel()">📊 推送渠道</button>
+<div class="result" id="rN">点击测试</div>
+</div>
+
+<div class="card"><h3>📋 设备信息 <span class="badge" id="bD">待测</span></h3>
+<button class="btn btn-b" onclick="testDevice()">📱 设备信息</button>
+<button class="btn btn-g" onclick="testPerms()">🔐 权限状态</button>
+<div class="result" id="rD">点击测试</div>
+</div>
+
+<div class="card"><h3>🔧 系统功能 <span class="badge" id="bS">待测</span></h3>
+<button class="btn btn-b" onclick="testToast()">💬 Toast</button>
+<button class="btn btn-g" onclick="testShare()">📤 分享</button>
+<button class="btn btn-o" onclick="testClip()">📋 剪贴板</button>
+<div class="result" id="rS">点击测试</div>
+</div>
+
+<button class="btn btn-o" style="width:100%;padding:14px;margin-top:8px" onclick="runAll()">▶️ 运行全部测试</button>
+
+<div class="env">
+<span>Bridge: <span id="eV1">-</span></span>
+<span>Hijack: <span id="eV2">-</span></span>
+<span>Platform: <span id="eV3">-</span></span>
+</div>
+
+<script>
+var results={}, total=6
+var L = window.LonIsle
+
+function pass(n, m) {
+  results[n]=true
+  var b=document.getElementById('b'+n), r=document.getElementById('r'+n)
+  b.textContent='✅'; b.className='badge ok'
+  r.textContent = m || '通过'; r.className='result ok'; update()
+}
+function fail(n, m) {
+  results[n]=false
+  var b=document.getElementById('b'+n), r=document.getElementById('r'+n)
+  b.textContent='❌'; b.className='badge fail'
+  r.textContent = m || '失败'; r.className='result fail'; update()
+}
+function update() {
+  var p=0,f=0,s=0
+  for (var i=1; i<=total; i++) {
+    if (results[i]===true) p++; else if (results[i]===false) f++; else s++
+  }
+  document.getElementById('cPass').textContent=p
+  document.getElementById('cFail').textContent=f
+  document.getElementById('cSkip').textContent=s
+  document.getElementById('cTotal').textContent=p+f+s
+}
+
+;(function init(){
+  document.getElementById('eV1').textContent = L ? '✅' : '❌'
+  document.getElementById('eV2').textContent = window.__lonisle_hijack_injected ? '✅' : '❌'
+  setTimeout(function(){
+    document.getElementById('eV1').textContent = L ? '✅' : '❌'
+    document.getElementById('eV2').textContent = window.__lonisle_hijack_injected ? '✅' : '❌'
+    document.getElementById('rE').textContent =
+      'Bridge: '+(L?'✅ 已注入':'❌')+'\n'+
+      'Hijack: '+(window.__lonisle_hijack_injected?'✅':'❌')+'\n'+
+      'lonisle API: '+(navigator.lonisle?'✅':'❌')+'\n'+
+      'mediaDevices: '+(navigator.mediaDevices?'✅':'❌')+'\n'+
+      'getUserMedia: '+((navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?'✅':'❌')+'\n'+
+      'enumerateDevices: '+((navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices)?'✅':'❌')+'\n'+
+      'UA: '+navigator.userAgent.substring(0,80)
+    pass('E', 'Bridge: '+(L?'✅':'❌')+' | Hijack: '+(window.__lonisle_hijack_injected?'✅':'❌'))
+    if (L) { L.invoke('device.getInfo', {}, function(r) {
+      if (r.code===0 && r.data) document.getElementById('eV3').textContent = r.data.platform + ' ' + r.data.osVersion
+    })}
+  }, 500)
+})()
+
+function showFile(input, pid, bid, rid) {
+  var f = input.files[0]
+  if (!f) { fail('F', '未选择文件'); return }
+  var p = document.getElementById(pid)
+  p.innerHTML = ''
+  if (f.type.startsWith('image/')) {
+    var img = document.createElement('img'); img.src = URL.createObjectURL(f); p.appendChild(img)
+  }
+  pass('F', f.name + ' | ' + f.type + ' | ' + (f.size/1024).toFixed(1) + 'KB')
+}
+
+var camStream = null, micStream = null, micIsBridge = false, micRecorder = null, micChunks = [], micBlobUrl = null
+
+function testCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (L) { // 降级：Bridge 拍照
+      L.invoke('camera.takePhoto', { facing: 'user' }, function(r) {
+        if (r.code===0 && r.data && r.data.base64) {
+          document.getElementById('pC').innerHTML = '<img src="'+r.data.base64+'" style="width:100%;max-width:300px;border-radius:12px">'
+          pass('C', '📸 ' + r.data.width + 'x' + r.data.height)
+        } else fail('C', '拍照失败')
+      })
+    } else fail('C', 'getUserMedia 不可用')
+    return
+  }
+  navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } }).then(function(s) {
+    camStream = s
+    document.getElementById('vCam').srcObject = s
+    pass('C', '✅ 视频流工作中')
+  }).catch(function(e) {
+    fail('C', e.message || e.name || 'Permission denied')
+  })
+}
+
+function stopCamera() {
+  if (camStream) { camStream.getTracks().forEach(function(t) { t.stop() }); camStream = null }
+  document.getElementById('vCam').srcObject = null
+  pass('C', '摄像头已关闭')
+}
+
+function snap() {
+  var v = document.getElementById('vCam')
+  if (!v.videoWidth) return
+  var c = document.getElementById('cSnap')
+  c.width = v.videoWidth; c.height = v.videoHeight
+  c.getContext('2d').drawImage(v, 0, 0)
+  var u = c.toDataURL('image/jpeg', 0.8)
+  document.getElementById('pC').innerHTML = '<img src="' + u + '" style="width:100%;max-width:300px;border-radius:12px">'
+}
+
+function testMic() {
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s) {
+      micStream = s; micIsBridge = false; micChunks = []
+      try {
+        micRecorder = new MediaRecorder(s, { mimeType: 'audio/webm;codecs=opus' })
+      } catch (e) {
+        micRecorder = new MediaRecorder(s)
+      }
+      micRecorder.ondataavailable = function(e) { if (e.data.size > 0) micChunks.push(e.data) }
+      micRecorder.start()
+      document.getElementById('bMic').style.display = 'none'
+      document.getElementById('bMicStop').style.display = 'inline-block'
+      document.getElementById('bMicPlay').style.display = 'none'
+      document.getElementById('aMic').style.display = 'none'
+      pass('M', '⏺ 原生录音中（getUserMedia + MediaRecorder）')
+    }).catch(function(e) {
+      if (L) { L.invoke('microphone.record', {}, onMicBridge) }
+      else { fail('M', e.message || 'Permission denied') }
+    })
+    return
+  }
+  if (!L) { fail('M', 'getUserMedia 和 Bridge 均不可用'); return }
+  L.invoke('microphone.record', {}, onMicBridge)
+}
+function onMicBridge(r) {
+  micIsBridge = true
+  if (r.code===0) {
+    document.getElementById('bMic').style.display = 'none'
+    document.getElementById('bMicStop').style.display = 'inline-block'
+    pass('M', '⏺ Bridge 录音中')
+  } else { fail('M', r.data && r.data.error || JSON.stringify(r)) }
+}
+function stopMic() {
+  var rM = document.getElementById('rM')
+  var rec = micRecorder, stream = micStream
+  if (rec && rec.state !== 'inactive') {
+    var mimeType = rec.mimeType || 'audio/webm'
+    rec.onstop = function() {
+      var blob = new Blob(micChunks, { type: mimeType })
+      micBlobUrl = URL.createObjectURL(blob)
+      rM.textContent = '✅ 录音已停止\n时长: ' + (blob.size/1024).toFixed(1) + ' KB\n格式: ' + mimeType + '\nTrack: ' + (stream.getTracks()[0] ? stream.getTracks()[0].label : 'Default Mic')
+      stream.getTracks().forEach(function(t) { t.stop() })
+      document.getElementById('bMicPlay').style.display = 'inline-block'
+    }
+    rec.stop()
+  } else if (stream) {
+    var tracks = stream.getTracks()
+    rM.textContent = '✅ 录音已停止\nTrack: ' + (tracks[0] ? tracks[0].label : '?')
+    tracks.forEach(function(t) { t.stop() })
+  }
+  if (micIsBridge && L) { L.invoke('microphone.stopRecord', {}, function(r) {
+    if (r.code===0 && r.data) { rM.textContent += '\n\nBridge 录音结果:\n' + JSON.stringify(r.data, null, 2) }
+  })}
+  micStream = null; micRecorder = null
+  document.getElementById('bMic').style.display = 'inline-block'
+  document.getElementById('bMicStop').style.display = 'none'
+}
+
+function playMic() {
+  var audio = document.getElementById('aMic')
+  if (micBlobUrl) {
+    audio.src = micBlobUrl
+    audio.style.display = 'block'
+    audio.play().catch(function() {})
+  }
+}
+
+function testPush() {
+  if (!L) { fail('N', 'Bridge 未注入'); return }
+  L.invoke('push.register', {}, function(r) {
+    pass('N', r.code===0 ? '✅ Push 已注册' : JSON.stringify(r))
+  })
+}
+function testPushChannel() {
+  if (!L) return
+  L.invoke('device.getPushChannel', {}, function(r) {
+    document.getElementById('rN').textContent = JSON.stringify(r, null, 2)
+  })
+}
+
+function testDevice() {
+  if (!L) { fail('D', 'Bridge 未注入'); return }
+  L.invoke('device.getInfo', {}, function(r) {
+    pass('D', JSON.stringify(r.data, null, 2))
+  })
+}
+function testPerms() {
+  if (!L) return
+  L.invoke('device.checkPermissions', {}, function(r) {
+    document.getElementById('rD').textContent += '\n\nPermissions:\n' + JSON.stringify(r.data, null, 2)
+  })
+}
+
+function testToast() {
+  if (navigator.lonisle) navigator.lonisle.toast('LonIsle 测试 Toast')
+  else if (L) L.invoke('ui.toast', { message: 'LonIsle 测试 Toast' })
+  pass('S', 'Toast 已触发')
+}
+function testShare() {
+  if (navigator.lonisle) navigator.lonisle.share({ title: 'LonIsle', text: '分享测试' })
+  else if (L) L.invoke('system.share', { title: '测试', text: '内容' })
+  pass('S', '分享已触发')
+}
+function testClip() {
+  if (navigator.lonisle) navigator.lonisle.copyToClipboard('LonIsle 剪贴板测试')
+  else if (L) L.invoke('system.copyToClipboard', { text: '剪贴板测试' })
+  pass('S', '已复制到剪贴板')
+}
+
+function runAll() {
+  setTimeout(testMic, 1000); setTimeout(testPush, 500)
+  setTimeout(testDevice, 300); setTimeout(testToast, 800)
+}
+</script>
+</body>
+</html>

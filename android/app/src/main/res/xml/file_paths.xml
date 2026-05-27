@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 拍照/录像临时文件（getExternalFilesDir） -->
+    <external-files-path
+        name="camera_photos"
+        path="Pictures/" />
+    <external-files-path
+        name="camera_videos"
+        path="Movies/" />
+    <!-- 文件选择器缓存 -->
+    <cache-path
+        name="shared_files"
+        path="shared_files/" />
+</paths>

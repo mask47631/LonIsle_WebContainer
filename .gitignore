@@ -1,0 +1,41 @@
+# macOS
+.DS_Store
+
+# Xcode
+ios/**/Build/
+ios/**/DerivedData/
+ios/**/*.xcworkspace/xcuserdata/
+ios/**/*.xcodeproj/xcuserdata/
+ios/**/*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcuserstate
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/*.iml
+android/.idea/
+android/local.properties
+android/captures/
+android/.externalNativeBuild/
+
+# Gradle
+*.apk
+*.aab
+*.dex
+*.class
+.gradle/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+PLAN.md
+TODO.md
+LOGO
+
+# Node
+node_modules/
+
+# Generated
+generated-images/
