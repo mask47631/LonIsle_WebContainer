@@ -16,8 +16,8 @@ object SecurityModule {
     // URL 域名白名单
     // ============================================================
 
-    /** 允许使用 JS Bridge 的域名列表。空列表 = 允许所有（开发模式） */
-    var domainWhitelist: Set<String> = emptySet()
+    /** 允许使用 JS Bridge 的域名列表，从 LonIsleConfig 读取 */
+    val domainWhitelist: Set<String> get() = com.lonisle.webcontainer.LonIsleConfig.domainWhitelist
 
     fun isDomainAllowed(host: String?): Boolean {
         if (domainWhitelist.isEmpty()) return true  // 开发模式
@@ -44,6 +44,7 @@ object SecurityModule {
         "camera.takePhoto", "camera.recordVideo",
         "microphone.record", "microphone.stopRecord",
         "ui.toast", "ui.setStatusBar", "ui.vibrate", "ui.close",
+        "localWeb.checkUpdate", "localWeb.downloadUpdate", "localWeb.getInfo",
         "system.share", "system.copyToClipboard",
         "push.register",
         "app.onResume", "app.onPause"

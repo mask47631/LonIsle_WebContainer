@@ -47,10 +47,13 @@ struct LonIsleWebViewWrapper: UIViewRepresentable {
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
+        webView.scrollView.bounces = false       // 禁止弹性回弹露出空白
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
 
         // 加载初始页面
         if !urlString.isEmpty {
-            loadPage(webView)
+            loadURL(webView, urlString)
         }
 
         return webView
@@ -58,21 +61,38 @@ struct LonIsleWebViewWrapper: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
         guard !urlString.isEmpty else { return }
-        // 避免重复加载同一 URL
-        if uiView.url?.absoluteString != urlString {
-            loadPage(uiView)
+        let isForceReload = urlString.contains("#reload=")
+        if uiView.url?.absoluteString != urlString || isForceReload {
+            loadURL(uiView, urlString)
         }
     }
 
-    /// 检测并加载内置测试页（用 http://localhost origin 避免 file:// 限制）
-    private func loadPage(_ webView: WKWebView) {
-        if urlString == "lonisle://test",
-           let path = Bundle.main.url(forResource: "test", withExtension: "html"),
-           let html = try? String(contentsOf: path, encoding: .utf8) {
-            webView.loadHTMLString(html, baseURL: URL(string: "http://localhost/"))
-        } else if let url = URL(string: urlString) {
+    /// 统一加载入口：file:// → loadFileURL，http:// → loadRequest，否则 -> 404
+    private func loadURL(_ webView: WKWebView, _ rawURL: String) {
+        // 清理 #reload 标记
+        let clean = rawURL.replacingOccurrences(of: "#reload=\\d+", with: "", options: .regularExpression)
+
+        if clean == "lonisle://notfound" {
+            loadNotFound(webView)
+            return
+        }
+
+        guard let url = URL(string: clean) else {
+            loadNotFound(webView)
+            return
+        }
+
+        if url.isFileURL {
+            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        } else {
             webView.load(URLRequest(url: url))
         }
+    }
+
+    private func loadNotFound(_ webView: WKWebView) {
+        guard let path = Bundle.main.url(forResource: "notfound", withExtension: "html"),
+              let html = try? String(contentsOf: path, encoding: .utf8) else { return }
+        webView.loadHTMLString(html, baseURL: URL(string: "http://localhost/"))
     }
 
     // MARK: - Coordinator

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import com.lonisle.webcontainer.modules.CameraModule
 import com.lonisle.webcontainer.modules.FileModule
+import com.lonisle.webcontainer.modules.LocalWebModule
 import com.lonisle.webcontainer.modules.MicModule
 import com.lonisle.webcontainer.modules.PermissionModule
 import com.lonisle.webcontainer.modules.PushModule
@@ -193,6 +194,40 @@ class LonIsleBridge(private val context: Context) {
                 context.startActivity(Intent.createChooser(intent, shareTitle.ifEmpty { "分享" }))
                 callback(id, 0, JSONObject().put("success", true), webView)
             }
+            // --- 本地 Web 包 ---
+            "localWeb.checkUpdate" -> {
+                LocalWebModule.checkForUpdate(context) { info ->
+                    if (info != null) {
+                        callback(id, 0, JSONObject().apply {
+                            put("hasUpdate", true)
+                            put("version", info.version)
+                            put("changelog", info.changelog)
+                            put("zipUrl", info.zipUrl)
+                        }, webView)
+                    } else {
+                        callback(id, 0, JSONObject().put("hasUpdate", false), webView)
+                    }
+                }
+            }
+            "localWeb.downloadUpdate" -> {
+                val zipUrl = params.optString("zipUrl", "")
+                val version = params.optString("version", "0")
+                if (zipUrl.isBlank() || version == "0") {
+                    callback(id, -1, JSONObject().put("error", "参数缺失"), webView)
+                } else {
+                    LocalWebModule.downloadAndInstall(context, zipUrl, version,
+                        { _ -> }) { success, error ->
+                        callback(id, if (success) 0 else -1,
+                            if (success) JSONObject().put("message", "更新完成")
+                            else JSONObject().put("error", error ?: "未知错误"),
+                            webView)
+                    }
+                }
+            }
+            "localWeb.getInfo" -> {
+                callback(id, 0, LocalWebModule.getInfo(context), webView)
+            }
+
             "system.copyToClipboard" -> {
                 val text = params.optString("text", "")
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager

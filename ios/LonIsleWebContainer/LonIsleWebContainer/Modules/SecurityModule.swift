@@ -8,7 +8,8 @@ struct SecurityModule {
 
     /// 允许使用 JS Bridge 的域名列表
     /// 空数组 = 允许所有域名（开发模式），生产环境需配置
-    static var domainWhitelist: Set<String> = []
+    /// 域名白名单，从 LonIsleConfig 读取
+    static var domainWhitelist: Set<String> { LonIsleConfig.domainWhitelist }
 
     /// 检查域名是否在白名单中
     static func isDomainAllowed(_ host: String?) -> Bool {
@@ -41,6 +42,8 @@ struct SecurityModule {
         "microphone.record", "microphone.stopRecord",
         // UI
         "ui.toast", "ui.setStatusBar", "ui.setBadge", "ui.close",
+        // LocalWeb
+        "localWeb.checkUpdate", "localWeb.downloadUpdate", "localWeb.getInfo",
         // System
         "system.share", "system.copyToClipboard", "system.getClipboard",
         // Push

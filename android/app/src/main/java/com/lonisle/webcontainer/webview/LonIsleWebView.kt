@@ -3,13 +3,11 @@ package com.lonisle.webcontainer.webview
 import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.Context
-import android.webkit.WebResourceResponse
-import java.net.HttpURLConnection
-import java.net.URL
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceResponse
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -37,6 +35,7 @@ class LonIsleWebView(context: Context) {
     // 文件选择回调（onShowFileChooser 使用）
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var cameraPhotoUri: Uri? = null
+    private var userAgent = ""  // 供后台线程 shouldInterceptRequest 使用
 
     // ActivityResult 启动器（由 Activity 注入）
     private var filePickerLauncher: ActivityResultLauncher<Intent>? = null
@@ -54,9 +53,11 @@ class LonIsleWebView(context: Context) {
                 // Android 5.0+ 允许混合内容
                 mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                 // 设置 User-Agent 附加容器标识
-                userAgentString = "$userAgentString LonIsle/1.0"
+                val ua = "$userAgentString LonIsle/1.0"
+                userAgentString = ua
+                this@LonIsleWebView.userAgent = ua  // 存储以便后台线程使用
                 // 缓存模式
-                cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
                 // 支持缩放
                 setSupportZoom(true)
                 builtInZoomControls = true
@@ -79,20 +80,58 @@ class LonIsleWebView(context: Context) {
     fun getWebView(): WebView = webView
 
     fun loadUrl(url: String) {
-        // file:///android_asset/ → 读 HTML + 注入脚本，用 HTTP origin 加载
-        if (url.startsWith("file:///android_asset/")) {
-            val assetPath = url.removePrefix("file:///android_asset/")
-            try {
-                val html = webView.context.assets.open(assetPath).bufferedReader().readText()
-                val combined = "<script>" + LonIsleJSBridge.injectionScript() + "\n" +
-                    LonIsleJSBridge.hijackScript(webView.context) + "</script>" + html
-                webView.loadDataWithBaseURL("http://localhost/", combined, "text/html", "UTF-8", null)
-                return
-            } catch (e: Exception) {
-                android.util.Log.e("LonIsle", "加载资产失败: ${e.message}")
+        val isLocalFile = url.startsWith("file://") || url.startsWith("/")
+        if (isLocalFile) {
+            // asset 文件 → 嵌入脚本 + loadDataWithBaseURL
+            if (url.startsWith("file:///android_asset/")) {
+                try {
+                    val assetPath = url.removePrefix("file:///android_asset/")
+                    val html = webView.context.assets.open(assetPath).bufferedReader().readText()
+                    val script = "<script>" + LonIsleJSBridge.injectionScript() + "\n" +
+                        LonIsleJSBridge.hijackScript(webView.context) + "</script>"
+                    val injectedHtml = if (html.contains("<head>", ignoreCase = true))
+                        html.replaceFirst("<head>".toRegex(RegexOption.IGNORE_CASE), "<head>$script")
+                    else script + html
+                    webView.loadDataWithBaseURL("http://localhost/", injectedHtml, "text/html", "UTF-8", null)
+                    return
+                } catch (e: Exception) {
+                    android.util.Log.e("LonIsle", "加载资产失败: ${e.message}")
+                    loadNotFound()
+                    return
+                }
             }
+            // 其他本地文件（webapp）→ loadFileURL 保持 CSS/图片相对路径可用
+            val filePath = url.removePrefix("file://")
+            val file = java.io.File(if (filePath.isNotEmpty()) filePath else url)
+            if (!file.exists()) { loadNotFound(); return }
+            try {
+                val html = file.readText()
+                val script = "<script>" + LonIsleJSBridge.injectionScript() + "\n" +
+                    LonIsleJSBridge.hijackScript(webView.context) + "</script>"
+                val injectedHtml = if (html.contains("<head>", ignoreCase = true))
+                    html.replaceFirst("<head>".toRegex(RegexOption.IGNORE_CASE), "<head>$script")
+                else script + html
+                // 写入原目录（保持 CSS/图片相对路径可解析）
+                val tmp = java.io.File(file.parentFile, ".__injected_${file.name}")
+                tmp.writeText(injectedHtml)
+                webView.loadUrl("file://${tmp.absolutePath}")
+            } catch (e: Exception) {
+                android.util.Log.e("LonIsle", "处理文件失败: ${e.message}")
+                loadNotFound()
+            }
+            return
         }
         webView.loadUrl(url)
+    }
+
+    private fun loadNotFound() {
+        try {
+            val html = webView.context.assets.open("notfound.html").bufferedReader().readText()
+            webView.loadDataWithBaseURL("http://localhost/", html, "text/html", "UTF-8", null)
+        } catch (e: Exception) {
+            val fallback = "<html><body style='display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#f5f5f7'><div style='text-align:center'><div style='width:64px;height:64px;margin:0 auto 12px;border-radius:16px;background:linear-gradient(135deg,#007aff,#5856d6);line-height:64px;color:#fff;font-size:32px;font-weight:700'>L</div><h2 style='color:#8e8e93;font-size:14px;font-weight:400'>加载失败</h2></div></body></html>"
+            webView.loadDataWithBaseURL("http://localhost/", fallback, "text/html", "UTF-8", null)
+        }
     }
 
     fun setProgressCallback(callback: (Int) -> Unit) {
@@ -332,59 +371,60 @@ class LonIsleWebView(context: Context) {
             // 添加你的业务域名
         )
 
-        // 拦截 HTML 响应，在 <head> 最前面注入脚本
+        private var shouldInject = true
+
+        // 每次新页面导航重置注入标记
+        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+            super.onPageStarted(view, url, favicon)
+            shouldInject = true
+        }
+
+        // HTTP URL：拦截 HTML 响应，在 <head> 注入脚本（脚本在页面 JS 前执行）
         override fun shouldInterceptRequest(
             view: WebView,
             request: WebResourceRequest
         ): WebResourceResponse? {
             val url = request.url.toString()
-            // 只拦截 HTML 页面（主文档），跳过 JS/CSS/图片等资源
             if (!request.isForMainFrame) return null
             if (!url.startsWith("http://") && !url.startsWith("https://")) return null
 
             return try {
                 val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                conn.setRequestProperty("User-Agent", view.settings.userAgentString)
-                conn.connectTimeout = 5000
-                conn.readTimeout = 5000
+                if (userAgent.isNotEmpty()) conn.setRequestProperty("User-Agent", userAgent)
+                conn.connectTimeout = 10000
+                conn.readTimeout = 10000
                 conn.connect()
 
                 val contentType = conn.contentType ?: ""
-                val isHtml = contentType.contains("text/html", ignoreCase = true) ||
-                    contentType.contains("application/xhtml", ignoreCase = true)
-
-                if (!isHtml) {
-                    conn.disconnect()
-                    return null
+                if (!contentType.contains("text/html", ignoreCase = true)) {
+                    conn.disconnect(); return null
                 }
 
-                val inputStream = conn.inputStream
-                val html = inputStream.bufferedReader().readText()
+                val rawHtml = conn.inputStream.bufferedReader().readText()
                 conn.disconnect()
 
-                // 在 <head> 或 <html> 后立即注入脚本
-                val bridgeJS = LonIsleJSBridge.injectionScript()
-                val hijackJS = LonIsleJSBridge.hijackScript(webView.context)
-                val injectScript = "<script>$bridgeJS\n$hijackJS</script>"
+                val script = "<script>" + LonIsleJSBridge.injectionScript() + "\n" +
+                    LonIsleJSBridge.hijackScript(webView.context) + "</script>"
+                val injectedHtml = if (rawHtml.contains("<head>", ignoreCase = true))
+                    rawHtml.replaceFirst("<head>".toRegex(RegexOption.IGNORE_CASE), "<head>$script")
+                else script + rawHtml
 
-                val injectedHtml = when {
-                    html.contains("<head>", ignoreCase = true) ->
-                        html.replaceFirst("<head>".toRegex(RegexOption.IGNORE_CASE), "<head>$injectScript")
-                    html.contains("<html>", ignoreCase = true) ->
-                        html.replaceFirst("<html>".toRegex(RegexOption.IGNORE_CASE), "<html><head>$injectScript</head>")
-                    html.contains("<body>", ignoreCase = true) ->
-                        html.replaceFirst("<body>".toRegex(RegexOption.IGNORE_CASE), "$injectScript<body>")
-                    else -> "$injectScript$html"
-                }
-
-                WebResourceResponse(
-                    "text/html",
-                    "UTF-8",
-                    java.io.ByteArrayInputStream(injectedHtml.toByteArray(charset("UTF-8")))
-                )
+                shouldInject = false  // 已注入，onPageFinished 不再重复
+                WebResourceResponse("text/html", "UTF-8",
+                    java.io.ByteArrayInputStream(injectedHtml.toByteArray(charset("UTF-8"))))
             } catch (e: Exception) {
-                android.util.Log.w("LonIsle", "注入脚本失败: ${e.message}")
-                null // 降级：不拦截，走正常加载
+                null  // 失败 → fallback 到 onPageFinished
+            }
+        }
+
+        // 兜底注入：shouldInterceptRequest 失败时，onPageFinished 用 evaluateJavascript
+        override fun onPageFinished(view: WebView, url: String) {
+            super.onPageFinished(view, url)
+            if (shouldInject) {
+                shouldInject = false
+                val combined = LonIsleJSBridge.injectionScript() + "\n" +
+                    LonIsleJSBridge.hijackScript(webView.context)
+                view.evaluateJavascript(combined, null)
             }
         }
 
