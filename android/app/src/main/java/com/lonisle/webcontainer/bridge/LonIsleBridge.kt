@@ -131,7 +131,8 @@ class LonIsleBridge(private val context: Context) {
             // --- 推送 ---
             "push.register" -> {
                 PushModule.register(context) { result ->
-                    callback(id, if (result.has("error") || result.has("message")) 0 else 1, result, webView)
+                    val code = if (result.optString("status") == "registered") 0 else -1
+                    callback(id, code, result, webView)
                 }
             }
 

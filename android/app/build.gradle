@@ -1,6 +1,7 @@
 plugins {
     id 'com.android.application'
     id 'kotlin-android'
+//    id 'com.google.gms.google-services'//开启FCM要打开这个注释
 }
 
 android {
@@ -65,9 +66,10 @@ dependencies {
     // Coroutines
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
 
-    // FCM 推送（Phase 3，需 google-services.json 后才能启用）
-    // implementation platform('com.google.firebase:firebase-bom:32.7.0')
-    // implementation 'com.google.firebase:firebase-messaging-ktx'
+//    FCM 推送（Phase 3，需 google-services.json 后才能启用）
+    implementation platform('com.google.firebase:firebase-bom:32.7.0')
+    implementation 'com.google.firebase:firebase-messaging-ktx'
+    implementation 'com.google.android.gms:play-services-base:18.2.0'  // GoogleApiAvailability
 
     // 厂商推送 SDK（按需接入 — 需联系厂商获取 AppID/AppKey）
     // MiPush:   implementation 'com.xiaomi.mipush.sdk:mipush:latest'

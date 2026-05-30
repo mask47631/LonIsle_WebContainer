@@ -2,6 +2,8 @@ package com.lonisle.webcontainer.modules
 
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import org.json.JSONObject
 
@@ -119,7 +121,24 @@ object PushModule {
     // 并在项目根目录放置 google-services.json
 
     private fun registerFCM(context: Context, callback: ((JSONObject) -> Unit)?) {
-        Log.d(TAG, "FCM 注册（需要 google-services.json）")
+        Log.d(TAG, "FCM 注册")
+
+        // 检查 Google Play Services 是否可用
+        try {
+            val gms = com.google.android.gms.common.GoogleApiAvailability.getInstance()
+            val result = gms.isGooglePlayServicesAvailable(context)
+            if (result != com.google.android.gms.common.ConnectionResult.SUCCESS) {
+                Log.w(TAG, "Google Play Services 不可用，错误码: $result")
+                callback?.invoke(JSONObject().apply {
+                    put("status", "error")
+                    put("error", "Google Play Services 不可用（错误码: $result）")
+                    put("detail", "设备不支持 FCM 推送")
+                })
+                return
+            }
+        } catch (_: Exception) {
+            // Google API 不可用，继续尝试 FCM
+        }
 
         try {
             // 尝试获取已缓存的 Token
@@ -134,22 +153,43 @@ object PushModule {
                 return
             }
 
-            // FCM Token 获取（需要 Firebase SDK）
-            // com.google.firebase.messaging.FirebaseMessaging.getInstance().token
-            //     .addOnCompleteListener { task ->
-            //         if (task.isSuccessful) {
-            //             saveToken(context, task.result, PushChannel.FCM)
-            //             callback?.invoke(...)
-            //         }
-            //     }
+            // FCM Token 获取（带超时防止设备无 GMS 时挂起）
+            val fired = java.util.concurrent.atomic.AtomicBoolean(false)
+            val timeout = Handler(Looper.getMainLooper())
+            val timeoutMs = 10000L
 
-            // 当前返回占位信息
-            callback?.invoke(JSONObject().apply {
-                put("status", "pending")
-                put("channel", "fcm")
-                put("message", "FCM SDK 待接入（需 google-services.json）")
-                put("action", "请将 google-services.json 放入 app/ 目录并启用 Firebase SDK")
-            })
+            val onResult: (JSONObject) -> Unit = { result ->
+                if (fired.compareAndSet(false, true)) {
+                    timeout.removeCallbacksAndMessages(null)
+                    callback?.invoke(result)
+                }
+            }
+
+            // 10 秒超时兜底
+            timeout.postDelayed({
+                onResult(JSONObject().apply {
+                    put("status", "error")
+                    put("error", "FCM 超时（10 秒无响应）")
+                    put("detail", "请检查 Google Play Services 和网络")
+                })
+            }, timeoutMs)
+
+            val tokenTask = com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+            tokenTask.addOnSuccessListener { token ->
+                saveToken(context, token, PushChannel.FCM)
+                onResult(JSONObject().apply {
+                    put("status", "registered")
+                    put("pushToken", token)
+                    put("channel", "fcm")
+                })
+            }
+            tokenTask.addOnFailureListener { e ->
+                onResult(JSONObject().apply {
+                    put("status", "error")
+                    put("error", "FCM 不可用：${e.message?.take(80)}")
+                    put("detail", "需要 Google Play Services 的支持")
+                })
+            }
         } catch (e: Exception) {
             callback?.invoke(JSONObject().apply {
                 put("status", "error")

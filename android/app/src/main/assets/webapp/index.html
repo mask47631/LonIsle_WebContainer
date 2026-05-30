@@ -271,7 +271,15 @@ function playMic() {
 function testPush() {
   if (!L) { fail('N', 'Bridge 未注入'); return }
   L.invoke('push.register', {}, function(r) {
-    pass('N', r.code===0 ? '✅ Push 已注册' : JSON.stringify(r))
+    console.log('[Push] register result:', JSON.stringify(r));
+    if (r.code === 0) {
+      pass('N', '✅ Push 已注册');
+      testPushChannel();
+    } else {
+      var err = r.data && r.data.error ? r.data.error : JSON.stringify(r);
+      console.error('[Push] register failed:', err);
+      fail('N', err);
+    }
   })
 }
 function testPushChannel() {
