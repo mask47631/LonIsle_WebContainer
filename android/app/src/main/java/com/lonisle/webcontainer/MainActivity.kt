@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.lonisle.webcontainer.modules.CameraModule
+import com.lonisle.webcontainer.modules.LocalWebModule
 import com.lonisle.webcontainer.webview.LonIsleWebView
 
 class MainActivity : AppCompatActivity() {
@@ -100,8 +101,23 @@ class MainActivity : AppCompatActivity() {
         // 首次启动时请求权限
         requestRequiredPermissions()
 
-        // 默认加载内置全功能测试页面
-        lonIsleWebView.loadUrl("file:///android_asset/test.html")
+        // 初始化本地 Web 包
+        LocalWebModule.initLocalCopy(this)
+
+        // 默认加载：本地包优先 → 默认 URL 兜底
+        if (LonIsleConfig.useLocalWeb) {
+            val localIndex = LocalWebModule.localIndexPath(this)
+            if (localIndex != null) {
+                lonIsleWebView.loadUrl(localIndex)
+            } else {
+                lonIsleWebView.loadUrl(LonIsleConfig.defaultURL)
+            }
+        } else {
+            lonIsleWebView.loadUrl(LonIsleConfig.defaultURL)
+        }
+
+        // 检查更新（如配置了远程 URL）
+        checkForUpdateIfNeeded()
     }
 
     override fun onRequestPermissionsResult(
@@ -114,6 +130,35 @@ class MainActivity : AppCompatActivity() {
                 if (allGranted) "摄像头/麦克风权限已授予" else "部分权限被拒绝，摄像头可能无法使用",
                 Toast.LENGTH_SHORT
             ).show()
+        }
+    }
+
+    private var updateChecked = false
+
+    private fun checkForUpdateIfNeeded() {
+        if (updateChecked || LocalWebModule.configURL.isBlank()) return
+        updateChecked = true
+
+        LocalWebModule.checkForUpdate(this) { info ->
+            if (info != null) {
+                LocalWebModule.showUpdateAlert(this, info,
+                    onConfirm = {
+                        Toast.makeText(this, "正在下载更新...", Toast.LENGTH_SHORT).show()
+                        LocalWebModule.downloadAndInstall(this, info.zipUrl, info.version,
+                            { _ -> }
+                        ) { success, error ->
+                            if (success) {
+                                Toast.makeText(this, "更新完成，重新加载", Toast.LENGTH_SHORT).show()
+                                val idx = LocalWebModule.localIndexPath(this)
+                                lonIsleWebView.loadUrl(idx ?: LonIsleConfig.defaultURL)
+                            } else {
+                                Toast.makeText(this, "更新失败: $error", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    onCancel = { }
+                )
+            }
         }
     }
 

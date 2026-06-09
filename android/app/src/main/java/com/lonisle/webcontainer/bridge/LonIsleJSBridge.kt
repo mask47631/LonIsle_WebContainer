@@ -15,58 +15,34 @@ object LonIsleJSBridge {
      * 创建 window.LonIsle 全局对象
      */
     fun injectionScript(): String {
-        return """
-(function() {
-    if (window.LonIsle) { return; }
+        return "(function(){" +
+            "if(window.LonIsle)return;" +
+            "var callbackId=0,callbacks={},eventListeners={};" +
+            "window.LonIsle={" +
+            "invoke:function(method,params,callback){" +
+            "var id='cb_'+(++callbackId)+'_'+Date.now();" +
+            "if(typeof callback==='function')callbacks[id]=callback;" +
+            "window.LonIsleNative.postMessage(JSON.stringify({id:id,method:method,params:params||{}}));" +
+            "}," +
+            "on:function(event,callback){" +
+            "if(!eventListeners[event])eventListeners[event]=[];" +
+            "eventListeners[event].push(callback);" +
+            "}," +
+            "off:function(event,callback){" +
+            "if(!eventListeners[event])return;" +
+            "eventListeners[event]=eventListeners[event].filter(function(cb){return cb!==callback;});" +
+            "}," +
+            "__receive:function(id,result){" +
+            "var cb=callbacks[id];" +
+            "if(cb){try{cb(JSON.parse(result));}catch(e){console.error(e);}delete callbacks[id];}" +
+            "}," +
+            "__emit:function(event,data){" +
+            "var listeners=eventListeners[event]||[];" +
+            "listeners.forEach(function(cb){try{cb(data);}catch(e){console.error(e);}});" +
+            "}" +
+            "};" +
 
-    var callbackId = 0;
-    var callbacks = {};
-    var eventListeners = {};
-
-    window.LonIsle = {
-        invoke: function(method, params, callback) {
-            var id = 'cb_' + (++callbackId) + '_' + Date.now();
-            if (typeof callback === 'function') {
-                callbacks[id] = callback;
-            }
-            window.LonIsleNative.postMessage(JSON.stringify({
-                id: id,
-                method: method,
-                params: params || {}
-            }));
-        },
-
-        on: function(event, callback) {
-            if (!eventListeners[event]) {
-                eventListeners[event] = [];
-            }
-            eventListeners[event].push(callback);
-        },
-
-        off: function(event, callback) {
-            if (!eventListeners[event]) { return; }
-            eventListeners[event] = eventListeners[event].filter(function(cb) {
-                return cb !== callback;
-            });
-        },
-
-        __receive: function(id, result) {
-            var cb = callbacks[id];
-            if (cb) {
-                try { cb(JSON.parse(result)); } catch(e) { console.error(e); }
-                delete callbacks[id];
-            }
-        },
-
-        __emit: function(event, data) {
-            var listeners = eventListeners[event] || [];
-            listeners.forEach(function(cb) {
-                try { cb(data); } catch(e) { console.error(e); }
-            });
-        }
-    };
-})();
-""".trimIndent()
+            "})();"
     }
 
     /**

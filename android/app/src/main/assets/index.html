@@ -87,6 +87,13 @@ h1{font-size:20px;text-align:center;margin-bottom:4px}
 <div class="result" id="rS">点击测试</div>
 </div>
 
+<div class="card"><h3>📦 本地 Web 包 <span class="badge" id="bW">待测</span></h3>
+<button class="btn btn-b" onclick="testWebInfo()">📊 版本信息</button>
+<button class="btn btn-o" onclick="testCheckUpdate()">🔍 检测更新</button>
+<button class="btn btn-r" onclick="testNotFound()">🚫 模拟加载失败</button>
+<div class="result" id="rW">点击测试</div>
+</div>
+
 <button class="btn btn-o" style="width:100%;padding:14px;margin-top:8px" onclick="runAll()">▶️ 运行全部测试</button>
 
 <div class="env">
@@ -96,7 +103,7 @@ h1{font-size:20px;text-align:center;margin-bottom:4px}
 </div>
 
 <script>
-var results={}, total=6
+var results={}, total=7
 var L = window.LonIsle
 
 function pass(n, m) {
@@ -303,9 +310,41 @@ function testClip() {
   pass('S', '已复制到剪贴板')
 }
 
+function testWebInfo() {
+  if (!L) { fail('W', 'Bridge 未注入'); return }
+  L.invoke('localWeb.getInfo', {}, function(r) {
+    pass('W', JSON.stringify(r.data, null, 2))
+  })
+}
+function testCheckUpdate() {
+  if (!L) { fail('W', 'Bridge 未注入'); return }
+  L.invoke('localWeb.checkUpdate', {}, function(r) {
+    if (r.data && r.data.hasUpdate) {
+      pass('W', '🆕 有新版本 v' + r.data.version + '\n' + (r.data.changelog || ''))
+      if (confirm('发现 v' + r.data.version + '，是否更新？')) {
+        document.getElementById('rW').textContent = '下载中...'
+        L.invoke('localWeb.downloadUpdate', r.data, function(r2) {
+          document.getElementById('rW').textContent = r2.code===0 ? '✅ 更新完成，即将重载' : '❌ 更新失败: ' + JSON.stringify(r2)
+          if (r2.code===0) setTimeout(function(){ location.reload() }, 1000)
+        })
+      }
+    } else {
+      pass('W', '✅ 已是最新版本')
+    }
+  })
+}
+
+function testNotFound() {
+  document.getElementById('rW').textContent = '即将跳转到不存在的页面测试 404...'
+  setTimeout(function() {
+    location.href = 'https://localhost.invalid/404-test'
+  }, 500)
+}
+
 function runAll() {
   setTimeout(testMic, 1000); setTimeout(testPush, 500)
   setTimeout(testDevice, 300); setTimeout(testToast, 800)
+  setTimeout(testWebInfo, 1000)
 }
 </script>
 </body>

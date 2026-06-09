@@ -15,6 +15,20 @@
 | `Notification` 推送 | 劫持 → APNs | 劫持 → FCM / 厂商推送 |
 | `<a download>` | WKWebView 原生 | `DownloadManager` 拦截 |
 
+### 本地 Web 包 + 热更新
+
+支持将前端包嵌入 App，启动即加载，并通过远程配置文件检测更新、下载 ZIP 解压覆盖。
+
+| 能力 | 说明 |
+|------|------|
+| 内置 webapp | 放入 `webapp/` 目录（iOS Bundle / Android assets） |
+| 启动加载 | 本地包优先 → 404 页面兜底 |
+| 直接访问 URL | 修改 `LonIsleConfig` 中的 `useLocalWeb` / `defaultURL` |
+| 版本检测 | 远程 `latest.json` 比对版本号 |
+| 更新弹窗 | 发现新版本弹出确认框 |
+| 下载解压 | ZIP 包下载 → 解压到 Documents/filesDir → 重新加载 |
+| Bridge 调用 | `localWeb.checkUpdate` / `localWeb.getInfo` / `localWeb.downloadUpdate` |
+
 ### navigator.lonisle 私有 API（注入后自动可用）
 
 ```javascript
@@ -47,3 +61,7 @@ if (navigator.lonisle)                      { /* 私有 API 可用 */ }
 | [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) | 开发环境、编译运行、测试调试 |
 | [docs/API.md](./docs/API.md) | `navigator.lonisle` 完整 API 参考 |
 | [packages/bridge/src/types/lonisle.d.ts](./packages/bridge/src/types/lonisle.d.ts) | TypeScript 类型声明 |
+
+## 配置
+
+所有配置集中在 `LonIsleConfig` 文件中（iOS: `.swift` / Android: `.kt`），修改无需动业务代码。

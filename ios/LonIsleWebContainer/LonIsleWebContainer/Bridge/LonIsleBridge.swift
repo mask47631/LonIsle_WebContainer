@@ -170,6 +170,34 @@ class LonIsleBridge {
                 presenter.present(activityVC, animated: true)
             }
             callback(id: id, code: 0, data: ["success": true], webView: webView)
+        // --- 本地 Web 包 ---
+        case "localWeb.checkUpdate":
+            LocalWebModule.shared.checkForUpdate { info in
+                if let info = info {
+                    self.callback(id: id, code: 0, data: [
+                        "hasUpdate": true,
+                        "version": info.version,
+                        "changelog": info.changelog,
+                        "zipUrl": info.zipUrl
+                    ], webView: webView)
+                } else {
+                    self.callback(id: id, code: 0, data: ["hasUpdate": false], webView: webView)
+                }
+            }
+        case "localWeb.downloadUpdate":
+            guard let zipUrl = params["zipUrl"] as? String,
+                  let version = params["version"] as? String else {
+                callback(id: id, code: -1, data: ["error": "参数缺失"], webView: webView)
+                break
+            }
+            LocalWebModule.shared.downloadAndInstall(zipUrl: zipUrl, version: version, progress: { _ in }) { success, error in
+                self.callback(id: id, code: success ? 0 : -1,
+                              data: success ? ["message": "更新完成"] : ["error": error ?? "未知错误"],
+                              webView: webView)
+            }
+        case "localWeb.getInfo":
+            callback(id: id, code: 0, data: LocalWebModule.shared.getInfo(), webView: webView)
+
         case "system.copyToClipboard":
             let copyText = params["text"] as? String ?? ""
             UIPasteboard.general.string = copyText

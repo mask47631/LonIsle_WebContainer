@@ -185,6 +185,43 @@ navigator.lonisle.close();
 
 ---
 
+## 本地 Web 包（热更新）
+
+通过 `window.LonIsle.invoke()` 调用：
+
+### `localWeb.checkUpdate`
+
+```javascript
+window.LonIsle.invoke('localWeb.checkUpdate', {}, function (r) {
+  if (r.data.hasUpdate) {
+    console.log('新版本:', r.data.version, r.data.changelog);
+  }
+});
+```
+
+### `localWeb.downloadUpdate`
+
+由页面传入参数自行下载更新（通常配合 `checkUpdate` 使用）：
+
+```javascript
+window.LonIsle.invoke('localWeb.downloadUpdate', {
+  version: 2,                                      // 支持整数或 "1.1.2"
+  zipUrl: 'https://cdn.example.com/webapp-v2.zip'  // ZIP 下载地址
+}, function (r) {
+  if (r.code === 0) location.reload();              // 更新完成，重新加载
+});
+```
+
+### `localWeb.getInfo`
+
+```javascript
+window.LonIsle.invoke('localWeb.getInfo', {}, function (r) {
+  console.log(r.data); // { bundleVersion, localVersion, isLocal, configURL }
+});
+```
+
+---
+
 ## User-Agent
 
 容器会自动在 `navigator.userAgent` 末尾追加标识：
